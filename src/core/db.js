@@ -3,7 +3,7 @@ import * as SQLite from "expo-sqlite";
 let _db = null;
 
 export function getDatabase() {
-  if (!_db) _db = SQLite.openDatabaseSync("movie_ticket_app.db");
+  if (!_db) _db = SQLite.openDatabaseSync("employee_management.db");
   return _db;
 }
 
@@ -15,200 +15,90 @@ export async function initDatabase() {
     const db = getDatabase();
     await db.execAsync(`
       PRAGMA foreign_keys = ON;
-      CREATE TABLE IF NOT EXISTS Users (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        username TEXT NOT NULL UNIQUE,
-        password TEXT NOT NULL,
-        fullName TEXT,
-        createdAt TEXT DEFAULT (datetime('now'))
-      );
-      CREATE TABLE IF NOT EXISTS Movies (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        title TEXT NOT NULL,
-        genre TEXT,
-        duration INTEGER NOT NULL,
-        rating REAL DEFAULT 0,
-        posterUrl TEXT,
-        description TEXT,
-        basePrice REAL NOT NULL
-      );
-      CREATE TABLE IF NOT EXISTS Theaters (
+      CREATE TABLE IF NOT EXISTS employees (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT NOT NULL,
-        address TEXT NOT NULL,
-        city TEXT,
-        imageUrl TEXT
+        phone TEXT,
+        position TEXT,
+        salary_per_day REAL DEFAULT 0,
+        join_date TEXT DEFAULT (datetime('now'))
       );
-      CREATE TABLE IF NOT EXISTS Showtimes (
+      CREATE TABLE IF NOT EXISTS attendance (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        movieId INTEGER NOT NULL,
-        theaterId INTEGER NOT NULL,
-        startTime TEXT NOT NULL,
-        room TEXT NOT NULL,
-        totalSeats INTEGER DEFAULT 64,
-        availableSeats INTEGER DEFAULT 64,
-        format TEXT DEFAULT '2D',
-        language TEXT DEFAULT 'Phụ đề',
-        FOREIGN KEY (movieId) REFERENCES Movies(id),
-        FOREIGN KEY (theaterId) REFERENCES Theaters(id)
+        employee_id INTEGER NOT NULL,
+        date TEXT NOT NULL,
+        check_in_time TEXT,
+        status TEXT DEFAULT 'present',
+        FOREIGN KEY (employee_id) REFERENCES employees(id)
       );
-      CREATE TABLE IF NOT EXISTS Tickets (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        userId INTEGER NOT NULL,
-        showtimeId INTEGER NOT NULL,
-        seatCodes TEXT NOT NULL,
-        totalPrice REAL NOT NULL,
-        originalPrice REAL DEFAULT 0,
-        discountAmount REAL DEFAULT 0,
-        promoCode TEXT,
-        paymentMethod TEXT DEFAULT 'Ví điện tử',
-        status TEXT DEFAULT 'booked',
-        bookedAt TEXT DEFAULT (datetime('now')),
-        FOREIGN KEY (userId) REFERENCES Users(id),
-        FOREIGN KEY (showtimeId) REFERENCES Showtimes(id)
+      CREATE TABLE IF NOT EXISTS configs (
+        key TEXT PRIMARY KEY,
+        value TEXT
       );
     `);
-    // Best-effort schema upgrade for existing installations.
-    const alterStatements = [
-      "ALTER TABLE Tickets ADD COLUMN originalPrice REAL DEFAULT 0",
-      "ALTER TABLE Tickets ADD COLUMN discountAmount REAL DEFAULT 0",
-      "ALTER TABLE Tickets ADD COLUMN promoCode TEXT",
-      "ALTER TABLE Tickets ADD COLUMN paymentMethod TEXT DEFAULT 'Ví điện tử'",
-    ];
-    for (const sql of alterStatements) {
-      try {
-        await db.runAsync(sql);
-      } catch (_e) {
-        // Column may already exist; safe to ignore.
-      }
+
+    // Ensure we have a default check-in code
+    const checkCode = await db.getFirstAsync("SELECT value FROM configs WHERE key = 'daily_code'");
+    if (!checkCode) {
+      await db.runAsync("INSERT INTO configs (key, value) VALUES ('daily_code', '1234')");
+    }
+
+    const codeDate = await db.getFirstAsync("SELECT value FROM configs WHERE key = 'daily_code_date'");
+    if (!codeDate) {
+      await db.runAsync(
+        "INSERT INTO configs (key, value) VALUES ('daily_code_date', ?)",
+        [getTodayDateString()]
+      );
     }
   })();
   return _initPromise;
 }
 
-let _seedPromise = null;
-export async function seedData() {
-  if (_seedPromise) return _seedPromise;
+export function getTodayDateString() {
+  const now = new Date();
+  const offset = now.getTimezoneOffset();
+  const localDate = new Date(now.getTime() - offset * 60 * 1000);
+  return localDate.toISOString().slice(0, 10);
+}
 
-  _seedPromise = (async () => {
-    const db = getDatabase();
-    const countRow = await db.getFirstAsync("SELECT COUNT(*) as c FROM Movies");
-    if (countRow && countRow.c > 0) return;
+export async function ensureDailyCode() {
+  const db = getDatabase();
+  const today = getTodayDateString();
+  const dateRow = await db.getFirstAsync("SELECT value FROM configs WHERE key = 'daily_code_date'");
 
-    const movies = [
-      {
-        title: "Dune: Part Two",
-        genre: "Sci-Fi",
-        duration: 166,
-        rating: 8.9,
-        basePrice: 110000,
-        posterUrl:
-          "https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&q=80&w=800",
-        description:
-          "Cuộc chiến quyền lực và lời tiên tri trên hành tinh cát — trở lại hoành tráng.",
-      },
-      {
-        title: "Inside Out 2",
-        genre: "Animation",
-        duration: 100,
-        rating: 8.2,
-        basePrice: 90000,
-        posterUrl:
-          "https://images.unsplash.com/photo-1594909122845-11baa439b7bf?auto=format&fit=crop&q=80&w=800",
-        description:
-          "Hành trình cảm xúc mới với màu sắc rực rỡ và thông điệp ấm áp.",
-      },
-      {
-        title: "Godzilla x Kong",
-        genre: "Action",
-        duration: 115,
-        rating: 7.6,
-        basePrice: 100000,
-        posterUrl:
-          "https://images.unsplash.com/photo-1478720568477-152d9b164e26?auto=format&fit=crop&q=80&w=800",
-        description:
-          "Trận chiến quái vật đầy kỳ vĩ với hiệu ứng màn hình lớn bùng nổ.",
-      },
-      {
-        title: "Mai",
-        genre: "Drama",
-        duration: 131,
-        rating: 7.8,
-        basePrice: 85000,
-        posterUrl:
-          "https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?auto=format&fit=crop&q=80&w=800",
-        description:
-          "Câu chuyện tình cảm đầy cảm xúc và gần gũi với khán giả Việt.",
-      },
-    ];
-
-    const theaters = [
-      {
-        name: "Galaxy Nguyen Du",
-        address: "116 Nguyen Du, Quan 1",
-        city: "TP.HCM",
-        imageUrl:
-          "https://images.unsplash.com/photo-1524985069026-dd778a71c7b4?auto=format&fit=crop&q=80&w=800",
-      },
-      {
-        name: "CGV Vincom Ba Trieu",
-        address: "191 Ba Trieu, Hai Ba Trung",
-        city: "Ha Noi",
-        imageUrl:
-          "https://images.unsplash.com/photo-1503095396549-807759245b35?auto=format&fit=crop&q=80&w=800",
-      },
-      {
-        name: "Lotte Cinema Da Nang",
-        address: "6 Nha Hat Trung Vuong, Hai Chau",
-        city: "Da Nang",
-        imageUrl:
-          "https://images.unsplash.com/photo-1440404653325-ab127d49abc1?auto=format&fit=crop&q=80&w=800",
-      },
-    ];
-
+  // Rotate code automatically when a new day starts.
+  if (!dateRow || dateRow.value !== today) {
+    const randomCode = Math.floor(1000 + Math.random() * 9000).toString();
     await db.withTransactionAsync(async () => {
       await db.runAsync(
-        "INSERT INTO Users (username, password, fullName) VALUES ('admin', '123456', 'Quản trị rạp')",
+        "INSERT OR REPLACE INTO configs (key, value) VALUES ('daily_code', ?)",
+        [randomCode]
       );
-      for (const movie of movies) {
-        await db.runAsync(
-          "INSERT INTO Movies (title, genre, duration, rating, posterUrl, description, basePrice) VALUES (?, ?, ?, ?, ?, ?, ?)",
-          [
-            movie.title,
-            movie.genre,
-            movie.duration,
-            movie.rating,
-            movie.posterUrl,
-            movie.description,
-            movie.basePrice,
-          ],
-        );
-      }
-      for (const theater of theaters) {
-        await db.runAsync(
-          "INSERT INTO Theaters (name, address, city, imageUrl) VALUES (?, ?, ?, ?)",
-          [theater.name, theater.address, theater.city, theater.imageUrl],
-        );
-      }
-
-      const showtimes = [
-        [1, 1, "2026-03-27 10:00:00", "Phòng 1", 64, 64, "IMAX", "Phụ đề"],
-        [1, 2, "2026-03-27 19:30:00", "Phòng 3", 64, 64, "2D", "Lồng tiếng"],
-        [2, 1, "2026-03-27 14:00:00", "Phòng 2", 64, 64, "2D", "Lồng tiếng"],
-        [2, 3, "2026-03-28 16:30:00", "Phòng 1", 64, 64, "2D", "Phụ đề"],
-        [3, 2, "2026-03-28 20:00:00", "Phòng 5", 64, 64, "4DX", "Phụ đề"],
-        [4, 1, "2026-03-29 18:00:00", "Phòng 4", 64, 64, "2D", "Tiếng Việt"],
-      ];
-
-      for (const st of showtimes) {
-        await db.runAsync(
-          `INSERT INTO Showtimes (movieId, theaterId, startTime, room, totalSeats, availableSeats, format, language)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-          st,
-        );
-      }
+      await db.runAsync(
+        "INSERT OR REPLACE INTO configs (key, value) VALUES ('daily_code_date', ?)",
+        [today]
+      );
     });
-  })();
+    return { code: randomCode, date: today, rotated: true };
+  }
 
-  return _seedPromise;
+  const codeRow = await db.getFirstAsync("SELECT value FROM configs WHERE key = 'daily_code'");
+  return { code: codeRow?.value || "1234", date: today, rotated: false };
+}
+
+export async function seedInitialData() {
+  const db = getDatabase();
+  const countRow = await db.getFirstAsync("SELECT COUNT(*) as c FROM employees");
+  if (countRow && countRow.c > 0) return;
+
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      "INSERT INTO employees (name, phone, position, salary_per_day) VALUES (?, ?, ?, ?)",
+      ["Nguyễn Văn A", "0901234567", "Nhân viên kho", 300000]
+    );
+    await db.runAsync(
+      "INSERT INTO employees (name, phone, position, salary_per_day) VALUES (?, ?, ?, ?)",
+      ["Trần Thị B", "0907654321", "Nhân viên bán hàng", 350000]
+    );
+  });
 }

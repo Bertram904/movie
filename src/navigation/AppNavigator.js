@@ -6,15 +6,10 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { COLORS } from "../constants/colors";
 
 // Screens
-import LoginScreen from "../features/auth/screens/LoginScreen";
-import HomeScreen from "../features/movie/screens/HomeScreen";
-import MovieDetailScreen from "../features/movie/screens/MovieDetailScreen";
-import MovieListScreen from "../features/movie/screens/MovieListScreen";
-import ShowtimeListScreen from "../features/movie/screens/ShowtimeListScreen";
-import TheaterListScreen from "../features/movie/screens/TheaterListScreen";
-import SeatBookingScreen from "../features/ticket/screens/SeatBookingScreen";
-import TicketDetailScreen from "../features/ticket/screens/TicketDetailScreen";
-import TicketListScreen from "../features/ticket/screens/TicketListScreen";
+import EmployeeListScreen from "../features/employee/screens/EmployeeListScreen";
+import AttendanceScreen from "../features/attendance/screens/AttendanceScreen";
+import StatisticsScreen from "../features/statistics/screens/StatisticsScreen";
+import AdminScreen from "../features/admin/screens/AdminScreen";
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -27,63 +22,52 @@ function MainTabs() {
         tabBarStyle: {
           backgroundColor: COLORS.surface,
           borderTopWidth: 0,
-          height: 65,
-          paddingBottom: 10,
+          height: 70,
+          paddingBottom: 15,
           paddingTop: 10,
-          borderRadius: 35,
+          borderRadius: 20,
           position: "absolute",
-          bottom: 25,
+          bottom: 20,
           left: 15,
           right: 15,
-          shadowColor: COLORS.primary,
-          shadowOffset: { width: 0, height: 4 },
+          shadowColor: "#000",
+          shadowOffset: { width: 0, height: 10 },
           shadowOpacity: 0.1,
           shadowRadius: 10,
           elevation: 5,
         },
         tabBarActiveTintColor: COLORS.primary,
         tabBarInactiveTintColor: COLORS.text.light,
-        tabBarLabelStyle: { fontSize: 11, fontWeight: "bold" },
+        tabBarLabelStyle: { fontSize: 12, fontWeight: "600" },
         tabBarIcon: ({ focused, color, size }) => {
           let iconName;
-          if (route.name === "Home")
-            iconName = focused ? "home" : "home-outline";
-          else if (route.name === "Movies")
-            iconName = focused ? "film" : "film-outline";
-          else if (route.name === "Theaters")
-            iconName = focused ? "business" : "business-outline";
-          else if (route.name === "Showtimes")
-            iconName = focused ? "time" : "time-outline";
-          else if (route.name === "Tickets")
-            iconName = focused ? "ticket" : "ticket-outline";
-          return <Ionicons name={iconName} size={size + 2} color={color} />;
+          if (route.name === "Attendance") iconName = focused ? "calendar" : "calendar-outline";
+          else if (route.name === "Employees") iconName = focused ? "people" : "people-outline";
+          else if (route.name === "Stats") iconName = focused ? "bar-chart" : "bar-chart-outline";
+          else if (route.name === "Admin") iconName = focused ? "settings" : "settings-outline";
+          return <Ionicons name={iconName} size={size} color={color} />;
         },
       })}
     >
       <Tab.Screen
-        name="Home"
-        component={HomeScreen}
-        options={{ title: "Trang chủ" }}
+        name="Attendance"
+        component={AttendanceScreen}
+        options={{ title: "Điểm danh" }}
       />
       <Tab.Screen
-        name="Movies"
-        component={MovieListScreen}
-        options={{ title: "Phim" }}
+        name="Employees"
+        component={EmployeeListScreen}
+        options={{ title: "Nhân viên" }}
       />
       <Tab.Screen
-        name="Theaters"
-        component={TheaterListScreen}
-        options={{ title: "Rạp" }}
+        name="Stats"
+        component={StatisticsScreen}
+        options={{ title: "Thống kê" }}
       />
       <Tab.Screen
-        name="Showtimes"
-        component={ShowtimeListScreen}
-        options={{ title: "Lịch chiếu" }}
-      />
-      <Tab.Screen
-        name="Tickets"
-        component={TicketListScreen}
-        options={{ title: "Vé" }}
+        name="Admin"
+        component={AdminScreen}
+        options={{ title: "Hệ thống" }}
       />
     </Tab.Navigator>
   );
@@ -99,10 +83,6 @@ export default function AppNavigator() {
         }}
       >
         <Stack.Screen name="Main" component={MainTabs} />
-        <Stack.Screen name="Login" component={LoginScreen} />
-        <Stack.Screen name="MovieDetail" component={MovieDetailScreen} />
-        <Stack.Screen name="SeatBooking" component={SeatBookingScreen} />
-        <Stack.Screen name="TicketDetail" component={TicketDetailScreen} />
       </Stack.Navigator>
     </NavigationContainer>
   );

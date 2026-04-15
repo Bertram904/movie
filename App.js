@@ -2,24 +2,31 @@ import React, { useEffect, useState } from 'react';
 import { View, ActivityIndicator, Text, StyleSheet } from 'react-native';
 import { AppProvider } from './src/context/AppContext';
 import AppNavigator from './src/navigation/AppNavigator';
-import { seedFirestore } from './src/core/firebaseSeeder';
+import { initDatabase, seedInitialData } from './src/core/db';
 
 export default function App() {
   const [isReady, setIsReady] = useState(false);
 
   useEffect(() => {
-    seedFirestore()
-      .catch((e) => console.warn('[App] seed error:', e?.message))
-      .finally(() => setIsReady(true));
+    async function prepare() {
+      try {
+        await initDatabase();
+        await seedInitialData();
+      } catch (e) {
+        console.warn('[App] initialization error:', e?.message);
+      } finally {
+        setIsReady(true);
+      }
+    }
+    prepare();
   }, []);
 
   if (!isReady) {
     return (
       <View style={styles.splash}>
-        <Text style={styles.emoji}>🎬</Text>
-        <Text style={styles.title}>CinemaApp</Text>
-        <ActivityIndicator size="large" color="#FF9EBB" style={{ marginTop: 20 }} />
-        <Text style={styles.sub}>Kết nối Firebase...</Text>
+        <ActivityIndicator size="large" color="#1E40AF" />
+        <Text style={styles.title}>Hệ thống chấm công</Text>
+        <Text style={styles.sub}>Đang tải dữ liệu...</Text>
       </View>
     );
   }
@@ -34,9 +41,8 @@ export default function App() {
 const styles = StyleSheet.create({
   splash: {
     flex: 1, justifyContent: 'center', alignItems: 'center',
-    backgroundColor: '#FFF0F5', paddingHorizontal: 24,
+    backgroundColor: '#F3F6FB', paddingHorizontal: 24,
   },
-  emoji: { fontSize: 72 },
-  title: { fontSize: 32, fontWeight: '900', color: '#FF9EBB', marginTop: 12 },
-  sub:   { color: '#8D6E63', marginTop: 12, fontWeight: '600' },
+  title: { fontSize: 28, fontWeight: '800', color: '#1E293B', marginTop: 16 },
+  sub:   { color: '#475569', marginTop: 10, fontWeight: '600' },
 });

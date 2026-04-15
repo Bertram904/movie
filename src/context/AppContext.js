@@ -1,16 +1,10 @@
-// @shared context/AppContext.js — Firebase Auth version
-import React, { createContext, useContext, useReducer, useEffect } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { onAuthStateChanged } from 'firebase/auth';
-import { doc, getDoc } from 'firebase/firestore';
-import { auth, db } from '../core/firebase';
-
-const SESSION_KEY = '@movie/session_user';
+// @shared context/AppContext.js — Simplified version
+import React, { createContext, useContext, useReducer } from 'react';
 
 const initialState = {
   user:       null,
   isLoggedIn: false,
-  isLoading:  true,
+  isLoading:  false,
 };
 
 function reducer(state, action) {
@@ -31,36 +25,8 @@ const AppContext = createContext(null);
 export function AppProvider({ children }) {
   const [state, dispatch] = useReducer(reducer, initialState);
 
-  useEffect(() => {
-    // Lắng nghe Firebase Auth state changes
-    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
-      if (firebaseUser) {
-        // Load profile từ Firestore
-        let profile = {};
-        try {
-          const snap = await getDoc(doc(db, 'users', firebaseUser.uid));
-          if (snap.exists()) profile = snap.data();
-        } catch (e) {
-          console.warn('[AppContext] Không load được profile:', e.message);
-        }
-
-        const user = {
-          uid:      firebaseUser.uid,
-          id:       firebaseUser.uid,   // backward compat
-          email:    firebaseUser.email,
-          fullName: profile.fullName || firebaseUser.email.split('@')[0],
-        };
-
-        await AsyncStorage.setItem(SESSION_KEY, JSON.stringify(user));
-        dispatch({ type: 'LOGIN', payload: user });
-      } else {
-        await AsyncStorage.removeItem(SESSION_KEY);
-        dispatch({ type: 'LOGOUT' });
-      }
-    });
-
-    return () => unsubscribe(); // cleanup khi unmount
-  }, []);
+  // We are using SQLite for everything, so we don't need auth listeners for now.
+  // This can be expanded if needed later.
 
   return (
     <AppContext.Provider value={{ state, dispatch }}>
@@ -71,6 +37,5 @@ export function AppProvider({ children }) {
 
 export const useApp = () => useContext(AppContext);
 
-// Action helpers
 export const loginAction  = (user) => ({ type: 'LOGIN',  payload: user });
 export const logoutAction = ()     => ({ type: 'LOGOUT' });
